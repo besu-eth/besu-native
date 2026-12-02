@@ -34,11 +34,10 @@ TBD
 
 ## Language tools
 
-Additionally you will need golang, rust, and nim.  Distributions often do not have the latest
+Additionally you will need golang and rust.  Distributions often do not have the latest
 versions of these languages.  Check for latest builds:
 https://www.rust-lang.org/tools/install
 https://go.dev/dl/
-https://nim-lang.org/install.html
 
 ### Golang
 
@@ -53,19 +52,6 @@ on Linux, for most recent distributions there is typically a somewhat recent go 
 
 You can fetch the latest golang distribution here:
 https://go.dev/dl/
-
-### Nim
-
-Nim 2.2.x+ is required to build Constantine.  Constantine is skipped on riscv64 architectures, so it is not needed for linux-riscv64.
-On MacOs, homebrew has a working nim target, e.g.:
-
-`brew install nim`
-
-on Linux, for most recent distributions there is typically a nim package, e.g. 
-`apt install nim`
-
-Otherwise see:
-https://nim-lang.org/install.html
 
 ### Rust
 

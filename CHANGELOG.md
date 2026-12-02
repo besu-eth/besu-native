@@ -1,6 +1,7 @@
 # Changelog
 
 # 2.3.0-SNAPSHOT (Unreleased)
+* BREAKING: Remove the unused `constantine` library; `org.hyperledger.besu:constantine` is no longer published. Previously published versions remain on Maven Central.
 
 
 # 2.2.0 - 2026-11-13

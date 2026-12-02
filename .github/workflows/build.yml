@@ -74,10 +74,6 @@ jobs:
           # rust dependencies
           export CARGO_HOME="$HOME/.cargo"
           curl https://sh.rustup.rs -sSf | sh -s -- -y --default-toolchain 1.89.0
-          # nim dependencies
-          export CHOOSENIM_CHOOSE_VERSION=2.2.2
-          curl https://nim-lang.org/choosenim/init.sh -sSf | sh -s -- -y
-          export PATH=$HOME/.nimble/bin:$PATH
       - name: Checkout Repo
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -104,10 +100,6 @@ jobs:
         with:
           name: gnark-native-build-artifacts-linux-x86-64
           path: gnark/build/
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: constantine-native-build-artifacts-linux-x86-64
-          path: constantine/build/
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: boringssl-native-build-artifacts-linux-x86-64
@@ -152,10 +144,6 @@ jobs:
           path: gnark/build/
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: constantine-native-build-artifacts-linux-arm64
-          path: constantine/build/
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
           name: boringssl-native-build-artifacts-linux-arm64
           path: boringssl/build/
 
@@ -183,10 +171,6 @@ jobs:
           export PATH="$HOME/.cargo/bin:$PATH"
           rustup target add x86_64-apple-darwin
           rustup target add aarch64-apple-darwin
-          # nim dependencies
-          export CHOOSENIM_CHOOSE_VERSION=2.2.2
-          curl https://nim-lang.org/choosenim/init.sh -sSf | sh -s -- -y
-          export PATH=$HOME/.nimble/bin:$PATH
       - name: Checkout Repo
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -213,10 +197,6 @@ jobs:
         with:
           name: gnark-native-build-artifacts-macos-x86-64
           path: gnark/build/
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: constantine-native-build-artifacts-macos-x86-64
-          path: constantine/build/
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: boringssl-native-build-artifacts-macos-x86-64
@@ -254,10 +234,6 @@ jobs:
           export PATH="$HOME/.cargo/bin:$PATH"
           rustup target add x86_64-apple-darwin
           rustup target add aarch64-apple-darwin
-          # nim dependencies
-          export CHOOSENIM_CHOOSE_VERSION=2.2.2
-          curl https://nim-lang.org/choosenim/init.sh -sSf | sh -s -- -y
-          export PATH=$HOME/.nimble/bin:$PATH
       - name: Checkout Repo
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -297,10 +273,6 @@ jobs:
         with:
           name: gnark-native-build-artifacts-macos-arm64
           path: gnark/build/
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: constantine-native-build-artifacts-macos-arm64
-          path: constantine/build/
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: boringssl-native-build-artifacts-macos-arm64
@@ -418,26 +390,6 @@ jobs:
         with:
           name: gnark-native-build-artifacts-macos-arm64
           path: gnark/build/
-      - name: Download constantine
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: constantine-native-build-artifacts-linux-x86-64
-          path: constantine/build/
-      - name: Download constantine
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: constantine-native-build-artifacts-linux-arm64
-          path: constantine/build/
-      - name: Download constantine
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: constantine-native-build-artifacts-macos-x86-64
-          path: constantine/build/
-      - name: Download constantine
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: constantine-native-build-artifacts-macos-arm64
-          path: constantine/build/
       - name: Download boringssl
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
@@ -487,10 +439,6 @@ jobs:
         with:
           name: jars-gnark
           path: gnark/build/libs
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: jars-constantine
-          path: constantine/build/libs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: jars-boringssl
