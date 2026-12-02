@@ -20,6 +20,7 @@ import org.graalvm.nativeimage.c.CContext;
 import org.graalvm.nativeimage.c.function.CFunction;
 import org.graalvm.nativeimage.c.type.CCharPointer;
 import org.graalvm.nativeimage.c.type.CIntPointer;
+import org.graalvm.nativeimage.c.type.CLongPointer;
 import org.graalvm.word.PointerBase;
 import org.graalvm.word.WordFactory;
 
@@ -170,7 +171,8 @@ public class LibSecp256k1Graal {
      *
      * @param ctx a secp256k1 context object
      * @param output pointer to output array (33 or 65 bytes)
-     * @param outputlen pointer to output length (input/output)
+     * @param outputlen pointer to a {@code size_t} output length (input/output). This MUST point to
+     *     8 bytes of storage: native-image only targets 64-bit platforms, where size_t is 64 bits.
      * @param pubkey pointer to a 64-byte pubkey buffer
      * @param flags SECP256K1_EC_COMPRESSED or SECP256K1_EC_UNCOMPRESSED
      * @return 1 always
@@ -179,7 +181,7 @@ public class LibSecp256k1Graal {
     static native int secp256k1EcPubkeySerialize(
         PointerBase ctx,
         CCharPointer output,
-        CIntPointer outputlen,
+        CLongPointer outputlen,
         CCharPointer pubkey,
         int flags);
 
@@ -363,6 +365,16 @@ public class LibSecp256k1Graal {
     }
 
     /**
+     * libsecp256k1 ARG_CHECKs 0 &lt;= recid &lt;= 3 and calls the illegal callback, which aborts the
+     * process by default. Reject out-of-range values before they reach native code.
+     */
+    private static void checkRecoveryId(int recid) {
+        if (recid < 0 || recid > 3) {
+            throw new IllegalArgumentException("Recovery ID must be between 0 and 3, got " + recid);
+        }
+    }
+
+    /**
      * Java-friendly wrapper for public key parsing.
      *
      * @param ctx context object
@@ -399,19 +411,25 @@ public class LibSecp256k1Graal {
 
         int flags = compressed ? SECP256K1_EC_COMPRESSED : SECP256K1_EC_UNCOMPRESSED;
         byte[] output = new byte[compressed ? 33 : 65];
-        int[] outputLen = new int[] { output.length };
+        // outputlen is a size_t* in C: back it with an 8-byte long, never a 4-byte int.
+        long[] outputLen = new long[] { output.length };
 
+        int result;
         try (PinnedObject pinnedPubkey = PinnedObject.create(pubkey);
              PinnedObject pinnedOutput = PinnedObject.create(output);
              PinnedObject pinnedOutputLen = PinnedObject.create(outputLen)) {
-            secp256k1EcPubkeySerialize(
+            result = secp256k1EcPubkeySerialize(
                 ctx,
                 pinnedOutput.addressOfArrayElement(0),
-                (CIntPointer) pinnedOutputLen.addressOfArrayElement(0),
+                (CLongPointer) pinnedOutputLen.addressOfArrayElement(0),
                 pinnedPubkey.addressOfArrayElement(0),
                 flags);
         }
 
+        if (result != 1 || outputLen[0] != output.length) {
+            throw new IllegalStateException(
+                "secp256k1_ec_pubkey_serialize failed: result=" + result + ", outputLen=" + outputLen[0]);
+        }
         return output;
     }
 
@@ -466,13 +484,14 @@ public class LibSecp256k1Graal {
      * @param ctx context object
      * @param signature 64-byte compact signature (r || s)
      * @param message 32-byte message hash
-     * @param recid recovery id (0 or 1)
+     * @param recid recovery id (0, 1, 2 or 3)
      * @return 64-byte recovered public key, or null if recovery failed
      */
     public static byte[] ecdsaRecover(PointerBase ctx, byte[] signature, byte[] message, int recid) {
         if (signature.length != 64) {
             throw new IllegalArgumentException("Signature must be 64 bytes");
         }
+        checkRecoveryId(recid);
         if (message.length != 32) {
             throw new IllegalArgumentException("Message must be 32 bytes");
         }
@@ -636,6 +655,7 @@ public class LibSecp256k1Graal {
         if (compact64.length != 64) {
             throw new IllegalArgumentException("Compact signature must be 64 bytes");
         }
+        checkRecoveryId(recoveryId);
         try (PinnedObject pinnedRecSig = PinnedObject.create(recoverableSignature);
              PinnedObject pinnedCompact = PinnedObject.create(compact64)) {
             return secp256k1EcdsaRecoverableSignatureParseCompact(
