@@ -19,7 +19,6 @@ import org.graalvm.nativeimage.PinnedObject;
 import org.graalvm.nativeimage.c.CContext;
 import org.graalvm.nativeimage.c.function.CFunction;
 import org.graalvm.nativeimage.c.type.CCharPointer;
-import org.graalvm.nativeimage.c.type.CIntPointer;
 
 import java.util.Collections;
 import java.util.List;
@@ -28,23 +27,47 @@ import java.util.List;
  * GraalVM native-image compatible interface to gnark EIP-196 static library.
  * Provides operations for Alt-BN128 elliptic curve operations including G1 addition,
  * scalar multiplication, and pairing checks.
+ *
+ * <p>The native functions (see gnark-jni/gnark-eip-196.go and the generated libgnark_eip_196.h) take
+ * exactly three arguments: {@code (char* input, char* output, int inputLen)}. The {@link CFunction}
+ * bindings below MUST stay in sync with that signature, since native-image does not verify them.
+ *
+ * <p>The API mirrors {@link LibGnarkEIP196}.
  */
 public class LibGnarkEIP196Graal {
 
-    /** Recommended buffer size for operation results. */
-    public static final int EIP196_PREALLOCATE_FOR_RESULT_BYTES = 128;
+    /** Required output buffer size for G1 add and mul results. */
+    public static final int EIP196_PREALLOCATE_FOR_RESULT_BYTES =
+        LibGnarkEIP196.EIP196_PREALLOCATE_FOR_RESULT_BYTES;
 
-    /** Recommended buffer size for error messages. */
-    public static final int EIP196_PREALLOCATE_FOR_ERROR_BYTES = 256;
+    /** Required output buffer size for pairing results. */
+    public static final int EIP196_PAIR_PREALLOCATE_FOR_RESULT_BYTES =
+        LibGnarkEIP196.EIP196_PAIR_PREALLOCATE_FOR_RESULT_BYTES;
 
     /** Operation code for G1 point addition. */
-    public static final byte EIP196_ADD_OPERATION_RAW_VALUE = 1;
+    public static final byte EIP196_ADD_OPERATION_RAW_VALUE = LibGnarkEIP196.EIP196_ADD_OPERATION_RAW_VALUE;
 
     /** Operation code for G1 scalar multiplication. */
-    public static final byte EIP196_MUL_OPERATION_RAW_VALUE = 2;
+    public static final byte EIP196_MUL_OPERATION_RAW_VALUE = LibGnarkEIP196.EIP196_MUL_OPERATION_RAW_VALUE;
 
     /** Operation code for pairing check. */
-    public static final byte EIP196_PAIR_OPERATION_RAW_VALUE = 3;
+    public static final byte EIP196_PAIR_OPERATION_RAW_VALUE = LibGnarkEIP196.EIP196_PAIR_OPERATION_RAW_VALUE;
+
+    /** Error codes, shared with the Go code and {@link LibGnarkEIP196}. */
+    public static final int EIP196_ERR_CODE_SUCCESS = LibGnarkEIP196.EIP196_ERR_CODE_SUCCESS;
+    public static final int EIP196_ERR_CODE_INVALID_INPUT_PAIRING_LENGTH =
+        LibGnarkEIP196.EIP196_ERR_CODE_INVALID_INPUT_PAIRING_LENGTH;
+    public static final int EIP196_ERR_CODE_POINT_NOT_IN_FIELD = LibGnarkEIP196.EIP196_ERR_CODE_POINT_NOT_IN_FIELD;
+    public static final int EIP196_ERR_CODE_POINT_IN_SUBGROUP_CHECK_FAILED =
+        LibGnarkEIP196.EIP196_ERR_CODE_POINT_IN_SUBGROUP_CHECK_FAILED;
+    public static final int EIP196_ERR_CODE_POINT_ON_CURVE_CHECK_FAILED =
+        LibGnarkEIP196.EIP196_ERR_CODE_POINT_ON_CURVE_CHECK_FAILED;
+    public static final int EIP196_ERR_CODE_PAIRING_CHECK_ERROR = LibGnarkEIP196.EIP196_ERR_CODE_PAIRING_CHECK_ERROR;
+    /** Java-side only: output buffer too small. */
+    public static final int EIP196_ERR_CODE_INVALID_OUTPUT_LENGTH =
+        LibGnarkEIP196.EIP196_ERR_CODE_INVALID_OUTPUT_LENGTH;
+    /** Java-side only: input length is negative or exceeds the input buffer. */
+    public static final int EIP196_ERR_CODE_INVALID_INPUT_LENGTH = 7;
 
     /** Private constructor to prevent instantiation of utility class. */
     private LibGnarkEIP196Graal() {}
@@ -68,172 +91,78 @@ public class LibGnarkEIP196Graal {
         }
     }
 
+    /** Assumes buffer bounds are already checked, otherwise can lead to a crash. */
     @CFunction(value = "eip196altbn128G1Add")
-    public static native int eip196altbn128G1AddNative(
-            CCharPointer input,
-            CCharPointer output,
-            CCharPointer error,
-            int inputSize,
-            CIntPointer outputSize,
-            CIntPointer errorSize);
+    static native int eip196altbn128G1AddNative(CCharPointer input, CCharPointer output, int inputSize);
 
+    /** Assumes buffer bounds are already checked, otherwise can lead to a crash. */
     @CFunction(value = "eip196altbn128G1Mul")
-    public static native int eip196altbn128G1MulNative(
-            CCharPointer input,
-            CCharPointer output,
-            CCharPointer error,
-            int inputSize,
-            CIntPointer outputSize,
-            CIntPointer errorSize);
+    static native int eip196altbn128G1MulNative(CCharPointer input, CCharPointer output, int inputSize);
 
+    /** Assumes buffer bounds are already checked, otherwise can lead to a crash. */
     @CFunction(value = "eip196altbn128Pairing")
-    public static native int eip196altbn128PairingNative(
-            CCharPointer input,
-            CCharPointer output,
-            CCharPointer error,
-            int inputSize,
-            CIntPointer outputSize,
-            CIntPointer errorSize);
+    static native int eip196altbn128PairingNative(CCharPointer input, CCharPointer output, int inputSize);
 
     /**
-     * Compatibility shim for the pre-existing matter-labs implementation.
-     * Routes operation codes to the appropriate native function.
+     * Performs an EIP-196/197 operation.
      *
-     * @param op operation code (ADD, MUL, or PAIR)
-     * @param input input data buffer
-     * @param inputLength length of input data
-     * @param output output data buffer
-     * @param outputSize output size reference (updated by native function)
-     * @param error error message buffer
-     * @param errorSize error size reference (updated by native function)
-     * @return result code from native function
+     * <p>SAFETY: validates input and output buffer sizes before calling native code, which performs
+     * no bounds checking of its own.
+     *
+     * @param op operation code (ADD=1, MUL=2, PAIR=3)
+     * @param input input data
+     * @param inputLength length of valid input data, 0 &lt;= inputLength &lt;= input.length
+     * @param output output buffer: at least {@link #EIP196_PREALLOCATE_FOR_RESULT_BYTES} bytes for add
+     *     and mul, {@link #EIP196_PAIR_PREALLOCATE_FOR_RESULT_BYTES} bytes for pairing
+     * @return error code: 0 on success, 6 if output is too small, 7 if inputLength is invalid,
+     *     otherwise an error code from the native operation
      */
-    public static int eip196_perform_operation(
-            byte op,
-            byte[] input,
-            int inputLength,
-            byte[] output,
-            int[] outputSize,
-            byte[] error,
-            int[] errorSize) {
-
-        int ret = -1;
-        switch(op) {
+    public static int eip196_perform_operation(byte op, byte[] input, int inputLength, byte[] output) {
+        if (inputLength < 0 || inputLength > input.length) {
+            return EIP196_ERR_CODE_INVALID_INPUT_LENGTH;
+        }
+        switch (op) {
             case EIP196_ADD_OPERATION_RAW_VALUE:
-                ret = eip196altbn128G1Add(input, output, error, inputLength, outputSize, errorSize);
-                break;
+                if (output.length < EIP196_PREALLOCATE_FOR_RESULT_BYTES) {
+                    return EIP196_ERR_CODE_INVALID_OUTPUT_LENGTH;
+                }
+                return eip196altbn128G1Add(input, output, inputLength);
             case EIP196_MUL_OPERATION_RAW_VALUE:
-                ret = eip196altbn128G1Mul(input, output, error, inputLength, outputSize, errorSize);
-                break;
+                if (output.length < EIP196_PREALLOCATE_FOR_RESULT_BYTES) {
+                    return EIP196_ERR_CODE_INVALID_OUTPUT_LENGTH;
+                }
+                return eip196altbn128G1Mul(input, output, inputLength);
             case EIP196_PAIR_OPERATION_RAW_VALUE:
-                ret = eip196altbn128Pairing(input, output, error, inputLength, outputSize, errorSize);
-                break;
+                if (output.length < EIP196_PAIR_PREALLOCATE_FOR_RESULT_BYTES) {
+                    return EIP196_ERR_CODE_INVALID_OUTPUT_LENGTH;
+                }
+                return eip196altbn128Pairing(input, output, inputLength);
             default:
                 throw new RuntimeException("Not Implemented EIP-196 operation " + op);
         }
-
-        return ret;
     }
 
-    /**
-     * Java-friendly wrapper for Alt-BN128 G1 point addition.
-     *
-     * @param input input data containing two G1 points to add
-     * @param output output buffer for result
-     * @param error error message buffer
-     * @param inputSize size of input data
-     * @param outputSize output size reference (updated by native function)
-     * @param errorSize error size reference (updated by native function)
-     * @return result code from native function
-     */
-    public static int eip196altbn128G1Add(
-            byte[] input,
-            byte[] output,
-            byte[] error,
-            int inputSize,
-            int[] outputSize,
-            int[] errorSize) {
+    private static int eip196altbn128G1Add(byte[] input, byte[] output, int inputSize) {
         try (PinnedObject pinnedInput = PinnedObject.create(input);
-             PinnedObject pinnedOutput = PinnedObject.create(output);
-             PinnedObject pinnedError = PinnedObject.create(error);
-             PinnedObject pinnedOutputSize = PinnedObject.create(outputSize);
-             PinnedObject pinnedErrorSize = PinnedObject.create(errorSize)) {
+             PinnedObject pinnedOutput = PinnedObject.create(output)) {
             return eip196altbn128G1AddNative(
-                pinnedInput.addressOfArrayElement(0),
-                pinnedOutput.addressOfArrayElement(0),
-                pinnedError.addressOfArrayElement(0),
-                inputSize,
-                pinnedOutputSize.addressOfArrayElement(0),
-                pinnedErrorSize.addressOfArrayElement(0)
-            );
+                pinnedInput.addressOfArrayElement(0), pinnedOutput.addressOfArrayElement(0), inputSize);
         }
     }
 
-    /**
-     * Java-friendly wrapper for Alt-BN128 G1 scalar multiplication.
-     *
-     * @param input input data containing G1 point and scalar
-     * @param output output buffer for result
-     * @param error error message buffer
-     * @param inputSize size of input data
-     * @param outputSize output size reference (updated by native function)
-     * @param errorSize error size reference (updated by native function)
-     * @return result code from native function
-     */
-    public static int eip196altbn128G1Mul(
-            byte[] input,
-            byte[] output,
-            byte[] error,
-            int inputSize,
-            int[] outputSize,
-            int[] errorSize) {
+    private static int eip196altbn128G1Mul(byte[] input, byte[] output, int inputSize) {
         try (PinnedObject pinnedInput = PinnedObject.create(input);
-             PinnedObject pinnedOutput = PinnedObject.create(output);
-             PinnedObject pinnedError = PinnedObject.create(error);
-             PinnedObject pinnedOutputSize = PinnedObject.create(outputSize);
-             PinnedObject pinnedErrorSize = PinnedObject.create(errorSize)) {
+             PinnedObject pinnedOutput = PinnedObject.create(output)) {
             return eip196altbn128G1MulNative(
-                pinnedInput.addressOfArrayElement(0),
-                pinnedOutput.addressOfArrayElement(0),
-                pinnedError.addressOfArrayElement(0),
-                inputSize,
-                pinnedOutputSize.addressOfArrayElement(0),
-                pinnedErrorSize.addressOfArrayElement(0)
-            );
+                pinnedInput.addressOfArrayElement(0), pinnedOutput.addressOfArrayElement(0), inputSize);
         }
     }
 
-    /**
-     * Java-friendly wrapper for Alt-BN128 pairing check operation.
-     *
-     * @param input input data containing pairs of G1 and G2 points
-     * @param output output buffer for result (boolean encoded as bytes)
-     * @param error error message buffer
-     * @param inputSize size of input data
-     * @param outputSize output size reference (updated by native function)
-     * @param errorSize error size reference (updated by native function)
-     * @return result code from native function
-     */
-    public static int eip196altbn128Pairing(
-            byte[] input,
-            byte[] output,
-            byte[] error,
-            int inputSize,
-            int[] outputSize,
-            int[] errorSize) {
+    private static int eip196altbn128Pairing(byte[] input, byte[] output, int inputSize) {
         try (PinnedObject pinnedInput = PinnedObject.create(input);
-             PinnedObject pinnedOutput = PinnedObject.create(output);
-             PinnedObject pinnedError = PinnedObject.create(error);
-             PinnedObject pinnedOutputSize = PinnedObject.create(outputSize);
-             PinnedObject pinnedErrorSize = PinnedObject.create(errorSize)) {
+             PinnedObject pinnedOutput = PinnedObject.create(output)) {
             return eip196altbn128PairingNative(
-                pinnedInput.addressOfArrayElement(0),
-                pinnedOutput.addressOfArrayElement(0),
-                pinnedError.addressOfArrayElement(0),
-                inputSize,
-                pinnedOutputSize.addressOfArrayElement(0),
-                pinnedErrorSize.addressOfArrayElement(0)
-            );
+                pinnedInput.addressOfArrayElement(0), pinnedOutput.addressOfArrayElement(0), inputSize);
         }
     }
 }
