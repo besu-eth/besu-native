@@ -5,6 +5,7 @@
 * BREAKING: Fix `LibGnarkEIP196Graal` binding to the 3-argument native EIP-196 functions with stale 6-argument signatures. `eip196_perform_operation` now matches `LibGnarkEIP196`'s `(op, input, inputLength, output)` and bounds-checks input and output
 * BREAKING: Remove the unused `constantine` library; `org.hyperledger.besu:constantine` is no longer published. Previously published versions remain on Maven Central.
 * Harden gnark EIP-2537 buffer handling: native functions honour the declared output and error buffer lengths and reject negative input lengths, and the `LibGnarkEIP2537` / `LibGnarkEIP2537Graal` wrappers validate buffer sizes, throwing `IllegalArgumentException` on misuse
+* Harden gnark EIP-196 input handling: `LibGnarkEIP196.eip196_perform_operation` returns the new `EIP196_ERR_CODE_INVALID_INPUT_LENGTH` (7) for an input length that is negative or longer than the input array, and the native functions reject negative lengths instead of panicking
 
 
 # 2.2.0 - 2026-11-13

@@ -44,6 +44,8 @@ public class LibGnarkEIP196 {
   public static final int EIP196_ERR_CODE_PAIRING_CHECK_ERROR = 5;
   // only on java side
   public static final int EIP196_ERR_CODE_INVALID_OUTPUT_LENGTH = 6;
+  // negative input length, or longer than the input array
+  public static final int EIP196_ERR_CODE_INVALID_INPUT_LENGTH = 7;
 
   static {
     boolean enabled;
@@ -58,20 +60,26 @@ public class LibGnarkEIP196 {
   }
 
   /**
-   * SAFETY: This method validates output buffer size before calling native code to prevent JVM crashes from buffer overflows.
+   * SAFETY: This method validates the input length and output buffer size before calling native code to prevent
+   * JVM crashes from out-of-bounds reads or writes.
    * The native methods use JNA direct mapping without bounds checking.
    *
    * @param op Operation type (ADD=1, MUL=2, PAIR=3)
    * @param i Input data
    * @param i_len Length of valid input data
    * @param output Output buffer - MUST be at least EIP196_PREALLOCATE_FOR_RESULT_BYTES (64 bytes)
-   * @return Error code: 0=success, 6=invalid output length, other codes from native operations
+   * @return Error code: 0=success, 6=invalid output length, 7=invalid input length (negative or longer than
+   *     {@code i}), other codes from native operations
    */
   public static int eip196_perform_operation(
       byte op,
       byte[] i,
       int i_len,
       byte[] output) {
+
+    if (i_len < 0 || i_len > i.length) {
+      return EIP196_ERR_CODE_INVALID_INPUT_LENGTH;
+    }
 
     int ret = -1;
     switch(op) {

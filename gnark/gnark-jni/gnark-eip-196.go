@@ -38,6 +38,8 @@ const (
 	errCodePointInSubgroupCheckFailedEIP196
 	errCodePointOnCurveCheckFailedEIP196
 	errCodePairingCheckErrorEIP196
+	_                               // 6: invalid output length, reported by the Java side only
+	errCodeInvalidInputLengthEIP196 // 7: negative input length or null input buffer
 )
 
 const (
@@ -58,12 +60,18 @@ var EIP196ScalarTwo = big.NewInt(2)
 //export eip196altbn128G1Add
 func eip196altbn128G1Add(javaInputBuf, javaOutputBuf *C.char, cInputLen C.int) errorCode {
 	inputLen := min(int(cInputLen), 2*EIP196PreallocateForG1) // max input length is 2 G1 points
+	if inputLen < 0 {
+		return errCodeInvalidInputLengthEIP196
+	}
 	if inputLen == 0 {
 		return errCodeSuccess
 	}
 
 	// Convert input C pointers to Go slices
-	input := (*[2 * EIP196PreallocateForG1]byte)(unsafe.Pointer(javaInputBuf))[:inputLen:inputLen]
+	input := castBufferToSliceEIP196(unsafe.Pointer(javaInputBuf), inputLen)
+	if input == nil {
+		return errCodeInvalidInputLengthEIP196
+	}
 
 	// generate p0 g1 affine
 	var p0 bn254.G1Affine
@@ -97,6 +105,9 @@ func eip196altbn128G1Add(javaInputBuf, javaOutputBuf *C.char, cInputLen C.int) e
 func eip196altbn128G1Mul(javaInputBuf, javaOutputBuf *C.char, cInputLen C.int) errorCode {
 	inputLen := int(cInputLen)
 
+	if inputLen < 0 {
+		return errCodeInvalidInputLengthEIP196
+	}
 	if inputLen == 0 {
 		// zero input returns 0
 		return errCodeSuccess
@@ -108,7 +119,10 @@ func eip196altbn128G1Mul(javaInputBuf, javaOutputBuf *C.char, cInputLen C.int) e
 	}
 
 	// Convert input C pointers to Go slice
-	input := (*[EIP196PreallocateForG1 + EIP196PreallocateForScalar]byte)(unsafe.Pointer(javaInputBuf))[:inputLen:inputLen]
+	input := castBufferToSliceEIP196(unsafe.Pointer(javaInputBuf), inputLen)
+	if input == nil {
+		return errCodeInvalidInputLengthEIP196
+	}
 
 	// infinity check:
 	if isAllZeroEIP196(input, 0, 64) {
@@ -157,6 +171,9 @@ func eip196altbn128G1Mul(javaInputBuf, javaOutputBuf *C.char, cInputLen C.int) e
 func eip196altbn128Pairing(javaInputBuf, javaOutputBuf *C.char, cInputLen C.int) C.int {
 	inputLen := int(cInputLen)
 
+	if inputLen < 0 {
+		return errCodeInvalidInputLengthEIP196
+	}
 	if inputLen == 0 {
 		// Empty input means pairing succeeded with result 1
 		output := (*[32]byte)(unsafe.Pointer(javaOutputBuf))
@@ -170,6 +187,9 @@ func eip196altbn128Pairing(javaInputBuf, javaOutputBuf *C.char, cInputLen C.int)
 
 	// Convert input C pointers to Go slice
 	input := castBufferToSliceEIP196(unsafe.Pointer(javaInputBuf), inputLen)
+	if input == nil {
+		return errCodeInvalidInputLengthEIP196
+	}
 
 	var pairCount = inputLen / (EIP196PreallocateForG2 + EIP196PreallocateForG1)
 	g1Points := make([]bn254.G1Affine, pairCount)
@@ -295,7 +315,14 @@ func isAllZeroEIP196(data []byte, offset, length int) bool {
 	return true
 }
 
+// castBufferToSliceEIP196 converts a C pointer to a Go byte slice of exactly length bytes.
+// A nil pointer or non-positive length yields a nil slice.
+//
+// SAFETY: the caller must ensure length does not exceed the size of the buffer allocated by Java.
 func castBufferToSliceEIP196(buf unsafe.Pointer, length int) []byte {
+	if buf == nil || length <= 0 {
+		return nil
+	}
 	return unsafe.Slice((*byte)(buf), length)
 }
 
