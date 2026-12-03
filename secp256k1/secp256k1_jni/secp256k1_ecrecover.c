@@ -15,20 +15,16 @@
  */
 #include "secp256k1_ecrecover.h"
 #include <secp256k1.h>
+#include <secp256k1_ecdh.h>
 #include <secp256k1_recovery.h>
 #include <string.h>
 
-// Create a shared context for secp256k1 operations
-static secp256k1_context* ctx = NULL;
-
-// Initialize the context once
-static void ensure_context() {
-    if (ctx == NULL) {
-        ctx = secp256k1_context_create(SECP256K1_CONTEXT_VERIFY);
-        if (ctx == NULL) {
-            return; // Failed to create context
-        }
-    }
+// None of the wrapped operations sign, so they use the immutable secp256k1_context_static, which
+// can be shared between threads without synchronization. It requires the self tests that
+// secp256k1_context_create would otherwise run.
+__attribute__((constructor))
+static void run_selftest() {
+    secp256k1_selftest();
 }
 
 // Internal implementation with size validation
@@ -37,12 +33,6 @@ static int secp256k1_ecrecover_jni_impl(
     const unsigned char signature[], int signature_len,
     int recovery_id,
     unsigned char output_buffer[], int output_buffer_len) {
-    
-    // Ensure we have a valid context
-    ensure_context();
-    if (ctx == NULL) {
-        return 1; // Context creation failed
-    }
 
     // Validate inputs
     if (message_hash == NULL || signature == NULL || output_buffer == NULL) {
@@ -60,8 +50,8 @@ static int secp256k1_ecrecover_jni_impl(
         return 1; // output_buffer must be at least 65 bytes
     }
 
-    // restrict recovery id to uncompressed point types
-    if (recovery_id < 0 || recovery_id > 1) {
+    // libsecp256k1 aborts the process on a recovery id outside 0 to 3 instead of failing
+    if (recovery_id < 0 || recovery_id > 3) {
         return 1;
     }
 
@@ -71,18 +61,20 @@ static int secp256k1_ecrecover_jni_impl(
 
     // Step 1: Parse the signature with recovery ID
     if (secp256k1_ecdsa_recoverable_signature_parse_compact(
-            ctx, &recoverable_sig, signature, recovery_id) != 1) {
+            secp256k1_context_static, &recoverable_sig, signature, recovery_id) != 1) {
         return 1; // Failed to parse signature
     }
 
     // Step 2: Recover the public key from the signature
-    if (secp256k1_ecdsa_recover(ctx, &pubkey, &recoverable_sig, message_hash) != 1) {
+    if (secp256k1_ecdsa_recover(
+            secp256k1_context_static, &pubkey, &recoverable_sig, message_hash) != 1) {
         return 1; // Failed to recover public key
     }
 
     // Step 3: Serialize the public key in uncompressed format
     if (secp256k1_ec_pubkey_serialize(
-            ctx, output_buffer, &output_len, &pubkey, SECP256K1_EC_UNCOMPRESSED) != 1) {
+            secp256k1_context_static, output_buffer, &output_len, &pubkey,
+            SECP256K1_EC_UNCOMPRESSED) != 1) {
         return 1; // Failed to serialize public key
     }
 
@@ -108,11 +100,48 @@ int secp256k1_ecrecover_jni(
         output_buffer, 65);
 }
 
-// Cleanup function (called when library is unloaded)
-__attribute__((destructor))
-static void cleanup_context() {
-    if (ctx != NULL) {
-        secp256k1_context_destroy(ctx);
-        ctx = NULL;
+// ECDH hash function that returns the compressed shared point instead of hashing it, because
+// RLPx uses the x coordinate and discv5 uses the compressed point
+static int copy_compressed_point(
+    unsigned char *output, const unsigned char *x32, const unsigned char *y32, void *data) {
+    (void) data;
+    // branch-free, because the y coordinate is secret
+    output[0] = 0x02 | (y32[31] & 1);
+    memcpy(output + 1, x32, 32);
+    return 1;
+}
+
+int secp256k1_ecdh_jni(
+    const unsigned char public_key[64],
+    const unsigned char private_key[32],
+    unsigned char output_buffer[33]) {
+
+    if (output_buffer == NULL) {
+        return 1;
     }
+    if (public_key == NULL || private_key == NULL) {
+        memset(output_buffer, 0, 33);
+        return 1;
+    }
+
+    unsigned char serialized_public_key[65];
+    serialized_public_key[0] = 0x04;
+    memcpy(serialized_public_key + 1, public_key, 64);
+
+    secp256k1_pubkey pubkey;
+    if (secp256k1_ec_pubkey_parse(secp256k1_context_static, &pubkey, serialized_public_key, 65) != 1) {
+        memset(output_buffer, 0, 33);
+        return 1; // not a point on the curve
+    }
+
+    // fails for a zero or out-of-range private key, but still writes the public key multiplied by
+    // one to the output, so it has to be cleared
+    if (secp256k1_ecdh(
+            secp256k1_context_static, output_buffer, &pubkey, private_key, copy_compressed_point,
+            NULL) != 1) {
+        memset(output_buffer, 0, 33);
+        return 1;
+    }
+
+    return 0;
 }

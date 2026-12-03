@@ -1,6 +1,14 @@
 # Changelog
 
-# 2.1.0-SNAPSHOT (Unreleased)
+# 2.3.0-SNAPSHOT (Unreleased)
+
+
+# 2.2.0 - 2026-11-13
+* `secp256k1_ecrecover_jni` recovers public keys for recovery ids 2 and 3; the `ecrecover` wrappers still reject them in https://github.com/besu-eth/besu-native/pull/327
+
+# 2.1.0 - 2026-10-19
+* Fix `LibSecp256k1JNI` failing to load unless `LibSecp256k1` was loaded first in https://github.com/besu-eth/besu-native/pull/324
+* Add a native secp256k1 ECDH key agreement to `LibSecp256k1JNI` and `LibSecp256k1EcrecoverGraal` in https://github.com/besu-eth/besu-native/pull/324
 
 
 # 2.0.0 - 2026-07-21
