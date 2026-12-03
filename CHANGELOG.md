@@ -3,6 +3,7 @@
 # 2.3.0-SNAPSHOT (Unreleased)
 * Fix `LibSecp256k1Graal.ecPubkeySerialize` passing a 4-byte int as the `size_t*` output length, and validate recovery ids (0-3) before calling libsecp256k1
 * BREAKING: Fix `LibGnarkEIP196Graal` binding to the 3-argument native EIP-196 functions with stale 6-argument signatures. `eip196_perform_operation` now matches `LibGnarkEIP196`'s `(op, input, inputLength, output)` and bounds-checks input and output
+* BREAKING: Remove the unused `constantine` library; `org.hyperledger.besu:constantine` is no longer published. Previously published versions remain on Maven Central.
 
 
 # 2.2.0 - 2026-11-13

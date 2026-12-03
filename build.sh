@@ -290,68 +290,6 @@ EOF
   cp libgnark_eip_196.* "$SCRIPTDIR/gnark/build/${OSARCH}/lib"
 }
 
-build_constantine() {
-  echo "#############################"
-  echo "####### build constantine ####"
-  echo "#############################"
-  
-  # don't try to build constantine on riscv64
-  if [[ "$OSARCH" == "linux-gnu-riscv64" ]];  then
-    return
-  fi
-
-
-  cd "$SCRIPTDIR/constantine/constantine"
-
-  # delete old build dir, if exists
-  rm -rf "$SCRIPTDIR/constantine/build" || true
-  mkdir -p "$SCRIPTDIR/constantine/build/${OSARCH}/lib"
-
-  # Check and modify config.nims if on x86_64
-  if [[ "$OSARCH" == "linux-gnu-x86_64" ]]; then
-    # Check if the config.nims already contains the necessary flags
-    if ! grep -q 'switch("passC", "-fPIC")' config.nims; then
-      {
-        echo 'when defined(linux):'
-        echo '  switch("passC", "-fPIC")'
-        echo '  switch("passL", "-fPIC")'
-      } >> config.nims
-    fi
-  fi
-
-  # Build the constantine library
-  export CTT_LTO=false
-  if [[ "$OSARCH" == "linux-gnu-aarch64" ]]; then
-    # Download and extract Nim
-    wget https://github.com/nim-lang/nightlies/releases/download/2025-02-14-version-2-2-6c34f62785263ad412f662f3e4e4bf8d8751d113/nim-2.2.2-linux_arm64.tar.xz
-    # verify download sha
-    echo "d983fadd58afd78b0dda5f690b03bf0ba2ee034e3476f4c62cbbe352ffc4656b nim-2.2.2-linux_arm64.tar.xz" | sha256sum -c || exit 1
-    tar -xf nim-2.2.2-linux_arm64.tar.xz
-    git config --global --add safe.directory /home/ubuntu/constantine/constantine
-    export PATH=$(pwd)/nim-2.2.2/bin:$PATH
-    # arm64 ASM is currently only for apple silicon processors, revisit in future releases of constantine:
-    export CTT_ASM=0
-    nimble make_lib
-  else
-    export PATH=$HOME/.nimble/bin:$PATH
-    nimble make_lib
-  fi
-
-  cd "$SCRIPTDIR/constantine/"
-
-  # Compile the native library
- if [[ "$OSTYPE" == "darwin"* ]]; then
-   # link against the static libconstantine.a so we do not have to deal with multiple libraries in jni/jna:
-   clang -I"${JAVA_HOME}/include" -I"${JAVA_HOME}/include/darwin" -shared -o "$SCRIPTDIR/constantine/build/${OSARCH}/lib/libconstantinebindings.dylib" jna_ethereum_evm_precompiles.c -Iconstantine/include -I. constantine/lib/libconstantine.a
- elif [[ "$OSTYPE" == "linux-gnu"* ]]; then
-   # link against the static libconstantine.a so we do not have to deal with multiple libraries in jni/jna:
-   gcc -I"${JAVA_HOME}/include" -I"${JAVA_HOME}/include/linux" -fPIC -shared -o "$SCRIPTDIR/constantine/build/${OSARCH}/lib/libconstantinebindings.so" jna_ethereum_evm_precompiles.c -Iconstantine/include -I. -Lconstantine/lib constantine/lib/libconstantine.a
- else
-   echo "Unsupported OS/architecture: ${OSARCH}"
-   exit 1
- fi
-}
-
 build_boringssl() {
 
   cat <<EOF
@@ -387,7 +325,6 @@ build_secp256k1
 build_arithmetic
 build_secp256r1
 build_gnark
-build_constantine
 build_boringssl
 
 build_jars
