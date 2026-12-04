@@ -55,6 +55,12 @@ public class LibGnarkEIP2537 implements Library {
    *
    * IMPORTANT: The output buffer MUST be zero-initialized before calling this method.
    * The native implementation relies on this pre-initialization for proper functioning.
+   *
+   * The full lengths of output and err are passed to native code, which returns an error if
+   * output is too small for the operation's result and truncates error messages to err.length.
+   *
+   * @throws IllegalArgumentException if any buffer is null, or i_len is negative or exceeds
+   *     i.length
    */
   public static int eip2537_perform_operation(
       byte op,
@@ -65,48 +71,52 @@ public class LibGnarkEIP2537 implements Library {
       byte[] err,
       IntByReference err_len) {
 
+    LibGnarkUtils.checkBuffer("input", i, i_len);
+    LibGnarkUtils.checkBuffer("output", output, 0);
+    LibGnarkUtils.checkBuffer("error", err, 0);
+
     int ret = -1;
     switch(op) {
       case BLS12_G1ADD_OPERATION_SHIM_VALUE:
         ret = eip2537blsG1Add(i, output, err, i_len,
-            EIP2537_PREALLOCATE_FOR_RESULT_BYTES,
-            EIP2537_PREALLOCATE_FOR_ERROR_BYTES);
+            output.length,
+            err.length);
         o_len.setValue(128);
         break;
       case BLS12_G1MULTIEXP_OPERATION_SHIM_VALUE:
        ret = eip2537blsG1MultiExp(i, output, err, i_len,
-          EIP2537_PREALLOCATE_FOR_RESULT_BYTES, EIP2537_PREALLOCATE_FOR_ERROR_BYTES,
+          output.length, err.length,
           degreeOfMSMParallelism);
         o_len.setValue(128);
         break;
       case BLS12_G2ADD_OPERATION_SHIM_VALUE:
         ret = eip2537blsG2Add(i, output, err, i_len,
-            EIP2537_PREALLOCATE_FOR_RESULT_BYTES,
-            EIP2537_PREALLOCATE_FOR_ERROR_BYTES);
+            output.length,
+            err.length);
         o_len.setValue(256);
         break;
       case BLS12_G2MULTIEXP_OPERATION_SHIM_VALUE:
         ret = eip2537blsG2MultiExp(i, output, err, i_len,
-          EIP2537_PREALLOCATE_FOR_RESULT_BYTES, EIP2537_PREALLOCATE_FOR_ERROR_BYTES,
+          output.length, err.length,
           degreeOfMSMParallelism);
         o_len.setValue(256);
         break;
       case BLS12_PAIR_OPERATION_SHIM_VALUE:
         ret = eip2537blsPairing(i, output, err, i_len,
-            EIP2537_PREALLOCATE_FOR_RESULT_BYTES,
-            EIP2537_PREALLOCATE_FOR_ERROR_BYTES);
+            output.length,
+            err.length);
         o_len.setValue(32);
         break;
       case BLS12_MAP_FP_TO_G1_OPERATION_SHIM_VALUE:
         ret = eip2537blsMapFpToG1(i, output, err, i_len,
-            EIP2537_PREALLOCATE_FOR_RESULT_BYTES,
-            EIP2537_PREALLOCATE_FOR_ERROR_BYTES);
+            output.length,
+            err.length);
         o_len.setValue(128);
         break;
       case BLS12_MAP_FP2_TO_G2_OPERATION_SHIM_VALUE:
         ret = eip2537blsMapFp2ToG2(i, output, err, i_len,
-            EIP2537_PREALLOCATE_FOR_RESULT_BYTES,
-            EIP2537_PREALLOCATE_FOR_ERROR_BYTES);
+            output.length,
+            err.length);
         o_len.setValue(256);
         break;
       default:

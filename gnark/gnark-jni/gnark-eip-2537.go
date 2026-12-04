@@ -32,12 +32,18 @@ import (
 )
 
 const (
-	EIP2537PreallocateForScalar      = 32                          // scalar int is 32 byte
-	EIP2537PreallocateForFp          = 64                          // G1 points are 48 bytes, left padded with zero for 16 bytes
-	EIP2537PreallocateForG1          = EIP2537PreallocateForFp * 2 // G1 points are 48 bytes, left padded with zero for 16 bytes
-	EIP2537PreallocateForG2          = EIP2537PreallocateForG1 * 2 // G2 comprise 2 G1 points, left padded with zero for 16 bytes
-	EIP2537PreallocateForResultBytes = EIP2537PreallocateForG2     // maximum for G2 point
-	EIP2537PreallocateForErrorBytes  = 256                         // max error length
+	EIP2537PreallocateForScalar        = 32                          // scalar int is 32 byte
+	EIP2537PreallocateForFp            = 64                          // G1 points are 48 bytes, left padded with zero for 16 bytes
+	EIP2537PreallocateForG1            = EIP2537PreallocateForFp * 2 // G1 points are 48 bytes, left padded with zero for 16 bytes
+	EIP2537PreallocateForG2            = EIP2537PreallocateForG1 * 2 // G2 comprise 2 G1 points, left padded with zero for 16 bytes
+	EIP2537PreallocateForResultBytes   = EIP2537PreallocateForG2     // maximum for G2 point
+	EIP2537PreallocateForErrorBytes    = 256                         // max error length
+	EIP2537PreallocateForPairingResult = 32                          // pairing result is a 32 byte word
+)
+
+const (
+	errInvalidOutputBuffer = "invalid output parameters, output buffer is null or too small\x00"
+	errInvalidInputBuffer  = "invalid input parameters, input buffer is null\x00"
 )
 
 var (
@@ -89,12 +95,23 @@ func eip2537blsG1Add(javaInputBuf, javaOutputBuf, javaErrorBuf *C.char, cInputLe
 	// Convert C pointer to error buffer into a Go slice
 	errorBuf := castBuffer(javaErrorBuf, errorLen)
 
+	// Validate the output buffer can hold the result
+	output, ok := castOutputBuffer(javaOutputBuf, int(cOutputLen), EIP2537PreallocateForG1)
+	if !ok {
+		copy(errorBuf, errInvalidOutputBuffer)
+		return 1
+	}
+
 	// Convert C pointer to input buffer into a Go slice
 	if inputLen != 2*EIP2537PreallocateForG1 {
 		copy(errorBuf, "invalid input parameters, invalid input length for G1 addition\x00")
 		return 1
 	}
-	input := (*[2 * EIP2537PreallocateForG1]byte)(unsafe.Pointer(javaInputBuf))[:inputLen:inputLen]
+	input := castBufferToSlice(unsafe.Pointer(javaInputBuf), inputLen)
+	if input == nil {
+		copy(errorBuf, errInvalidInputBuffer)
+		return 1
+	}
 
 	// Compute G1 Addition
 	result, err := _blsG1Add(input)
@@ -104,7 +121,7 @@ func eip2537blsG1Add(javaInputBuf, javaOutputBuf, javaErrorBuf *C.char, cInputLe
 	}
 
 	// Store the result of the G1 addition into the output buffer
-	nonMontgomeryMarshalG1(result, javaOutputBuf)
+	nonMontgomeryMarshalG1(result, output)
 	return 0
 }
 
@@ -161,8 +178,15 @@ func eip2537blsG1MultiExp(javaInputBuf, javaOutputBuf, javaErrorBuf *C.char, cIn
 	// Convert C pointer to error buffer into a Go slice
 	errorBuf := castBuffer(javaErrorBuf, errorLen)
 
+	// Validate the output buffer can hold the result
+	output, ok := castOutputBuffer(javaOutputBuf, int(cOutputLen), EIP2537PreallocateForG1)
+	if !ok {
+		copy(errorBuf, errInvalidOutputBuffer)
+		return 1
+	}
+
 	// Validate input length and convert C pointer to input buffer into a Go slice
-	if inputLen == 0 {
+	if inputLen <= 0 {
 		copy(errorBuf, "invalid input parameters, invalid number of pairs\x00")
 		return 1
 	}
@@ -171,6 +195,10 @@ func eip2537blsG1MultiExp(javaInputBuf, javaOutputBuf, javaErrorBuf *C.char, cIn
 		return 1
 	}
 	input := castBufferToSlice(unsafe.Pointer(javaInputBuf), inputLen)
+	if input == nil {
+		copy(errorBuf, errInvalidInputBuffer)
+		return 1
+	}
 
 	// Compute G1 multi-scalar multiplication in parallel
 	result, err := _blsG1MultiExp(input, int(nbTasks))
@@ -180,7 +208,7 @@ func eip2537blsG1MultiExp(javaInputBuf, javaOutputBuf, javaErrorBuf *C.char, cIn
 	}
 
 	// Store the result of the G1 multi-scalar multiplication into the output buffer
-	nonMontgomeryMarshalG1(result, javaOutputBuf)
+	nonMontgomeryMarshalG1(result, output)
 	return 0
 }
 
@@ -277,12 +305,23 @@ func eip2537blsG2Add(javaInputBuf, javaOutputBuf, javaErrorBuf *C.char, cInputLe
 	// Convert C pointer to error buffer into a Go slice
 	errorBuf := castBuffer(javaErrorBuf, errorLen)
 
+	// Validate the output buffer can hold the result
+	output, ok := castOutputBuffer(javaOutputBuf, int(cOutputLen), EIP2537PreallocateForG2)
+	if !ok {
+		copy(errorBuf, errInvalidOutputBuffer)
+		return 1
+	}
+
 	// Validate input length and convert C pointer to input buffer into a Go slice
 	if inputLen != 2*EIP2537PreallocateForG2 {
 		copy(errorBuf, "invalid input parameters, invalid input length for G2 addition\x00")
 		return 1
 	}
-	input := (*[2 * EIP2537PreallocateForG2]byte)(unsafe.Pointer(javaInputBuf))[:inputLen:inputLen]
+	input := castBufferToSlice(unsafe.Pointer(javaInputBuf), inputLen)
+	if input == nil {
+		copy(errorBuf, errInvalidInputBuffer)
+		return 1
+	}
 
 	// Compute G2 Addition
 	result, err := _blsG2Add(input)
@@ -292,7 +331,7 @@ func eip2537blsG2Add(javaInputBuf, javaOutputBuf, javaErrorBuf *C.char, cInputLe
 	}
 
 	// Store the result of the G2 addition into the output buffer
-	nonMontgomeryMarshalG2(result, javaOutputBuf)
+	nonMontgomeryMarshalG2(result, output)
 	return 0
 }
 
@@ -347,8 +386,15 @@ func eip2537blsG2MultiExp(javaInputBuf, javaOutputBuf, javaErrorBuf *C.char, cIn
 	// Convert C pointer to error buffer into a Go slice
 	errorBuf := castBuffer(javaErrorBuf, errorLen)
 
+	// Validate the output buffer can hold the result
+	output, ok := castOutputBuffer(javaOutputBuf, int(cOutputLen), EIP2537PreallocateForG2)
+	if !ok {
+		copy(errorBuf, errInvalidOutputBuffer)
+		return 1
+	}
+
 	// Validate input length and convert C pointer to input buffer into a Go slice
-	if inputLen == 0 {
+	if inputLen <= 0 {
 		copy(errorBuf, "invalid input parameters, invalid number of pairs\x00")
 		return 1
 	}
@@ -357,6 +403,10 @@ func eip2537blsG2MultiExp(javaInputBuf, javaOutputBuf, javaErrorBuf *C.char, cIn
 		return 1
 	}
 	input := castBufferToSlice(unsafe.Pointer(javaInputBuf), inputLen)
+	if input == nil {
+		copy(errorBuf, errInvalidInputBuffer)
+		return 1
+	}
 
 	// Compute G2 multi-scalar multiplication in parallel
 	result, err := _blsG2MultiExp(input, int(nbTasks))
@@ -366,7 +416,7 @@ func eip2537blsG2MultiExp(javaInputBuf, javaOutputBuf, javaErrorBuf *C.char, cIn
 	}
 
 	// Store the result of the G2 multi-scalar multiplication into the output buffer
-	nonMontgomeryMarshalG2(result, javaOutputBuf)
+	nonMontgomeryMarshalG2(result, output)
 	return 0
 }
 
@@ -457,12 +507,17 @@ eip2537blsPairing performs a pairing check on a collection of G1 and G2 point pa
 //export eip2537blsPairing
 func eip2537blsPairing(javaInputBuf, javaOutputBuf, javaErrorBuf *C.char, cInputLen, cOutputLen, cErrorLen C.int) C.int {
 	inputLen := int(cInputLen)
-	outputLen := int(cOutputLen)
 	errorLen := int(cErrorLen)
 
-	// Convert C pointer to error and output buffers into go slices
+	// Convert C pointer to error buffer into a Go slice
 	errorBuf := castBuffer(javaErrorBuf, errorLen)
-	output := castBuffer(javaOutputBuf, outputLen)
+
+	// Validate the output buffer can hold the 32 byte result
+	output, ok := castOutputBuffer(javaOutputBuf, int(cOutputLen), EIP2537PreallocateForPairingResult)
+	if !ok {
+		copy(errorBuf, errInvalidOutputBuffer)
+		return 1
+	}
 
 	// Validate input length and convert C pointer to input buffer into a Go slice
 	if inputLen < (EIP2537PreallocateForG2 + EIP2537PreallocateForG1) {
@@ -474,6 +529,10 @@ func eip2537blsPairing(javaInputBuf, javaOutputBuf, javaErrorBuf *C.char, cInput
 		return 1
 	}
 	input := castBufferToSlice(unsafe.Pointer(javaInputBuf), inputLen)
+	if input == nil {
+		copy(errorBuf, errInvalidInputBuffer)
+		return 1
+	}
 
 	// Perform pairing check
 	isOne, err := _blsPairing(input)
@@ -482,10 +541,10 @@ func eip2537blsPairing(javaInputBuf, javaOutputBuf, javaErrorBuf *C.char, cInput
 		return 1
 	}
 
-	// Store the result of the pairing check into the output buffer
+	// Store the result of the pairing check into the output buffer as a 32 byte word
+	clear(output[:EIP2537PreallocateForPairingResult])
 	if isOne {
-		// respond with 1 if pairing check was true, leave 0's intact otherwise
-		output[31] = 0x01
+		output[EIP2537PreallocateForPairingResult-1] = 0x01
 	}
 
 	return 0
@@ -558,12 +617,23 @@ func eip2537blsMapFpToG1(javaInputBuf, javaOutputBuf, javaErrorBuf *C.char, cInp
 	// Convert C pointer to error buffer into a Go slice
 	errorBuf := castBuffer(javaErrorBuf, errorLen)
 
+	// Validate the output buffer can hold the result
+	output, ok := castOutputBuffer(javaOutputBuf, int(cOutputLen), EIP2537PreallocateForG1)
+	if !ok {
+		copy(errorBuf, errInvalidOutputBuffer)
+		return 1
+	}
+
 	// Validate input length and convert C pointer to input buffer into a Go slice
 	if inputLen != (EIP2537PreallocateForFp) {
 		copy(errorBuf, "invalid input parameters, invalid input length for Fp to G1 to curve mapping\x00")
 		return 1
 	}
-	input := (*[EIP2537PreallocateForFp]byte)(unsafe.Pointer(javaInputBuf))[:inputLen:inputLen]
+	input := castBufferToSlice(unsafe.Pointer(javaInputBuf), inputLen)
+	if input == nil {
+		copy(errorBuf, errInvalidInputBuffer)
+		return 1
+	}
 
 	// Map Fp field element to a G1 point
 	result, err := _blsMapFpToG1(input)
@@ -573,7 +643,7 @@ func eip2537blsMapFpToG1(javaInputBuf, javaOutputBuf, javaErrorBuf *C.char, cInp
 	}
 
 	// Store the result of the mapping into the output buffer
-	nonMontgomeryMarshalG1(result, javaOutputBuf)
+	nonMontgomeryMarshalG1(result, output)
 	return 0
 }
 
@@ -627,12 +697,23 @@ func eip2537blsMapFp2ToG2(javaInputBuf, javaOutputBuf, javaErrorBuf *C.char, cIn
 	// Convert C pointer to error buffer into a Go slice
 	errorBuf := castBuffer(javaErrorBuf, errorLen)
 
+	// Validate the output buffer can hold the result
+	output, ok := castOutputBuffer(javaOutputBuf, int(cOutputLen), EIP2537PreallocateForG2)
+	if !ok {
+		copy(errorBuf, errInvalidOutputBuffer)
+		return 1
+	}
+
 	// Validate input length and convert C pointer to input buffer into a Go slice
 	if inputLen != (2 * EIP2537PreallocateForFp) {
 		copy(errorBuf, "invalid input parameters, invalid input length for Fp2 to G2 to curve mapping\x00")
 		return 1
 	}
-	input := (*[2 * EIP2537PreallocateForFp]byte)(unsafe.Pointer(javaInputBuf))[:inputLen:inputLen]
+	input := castBufferToSlice(unsafe.Pointer(javaInputBuf), inputLen)
+	if input == nil {
+		copy(errorBuf, errInvalidInputBuffer)
+		return 1
+	}
 
 	// Map Fp2 field element to a G2 point
 	result, err := _blsMapFp2ToG2(input)
@@ -642,7 +723,7 @@ func eip2537blsMapFp2ToG2(javaInputBuf, javaOutputBuf, javaErrorBuf *C.char, cIn
 	}
 
 	// Store the result of the mapping into the output buffer
-	nonMontgomeryMarshalG2(result, javaOutputBuf)
+	nonMontgomeryMarshalG2(result, output)
 	return 0
 }
 
@@ -739,7 +820,11 @@ func eip2537G1IsInSubGroup(javaInputBuf, javaErrorBuf *C.char, cInputLen, cError
 		copy(errorBuf, "invalid input parameters, invalid input length for G1 point validation\x00")
 		return 0
 	}
-	input := (*[EIP2537PreallocateForG1]byte)(unsafe.Pointer(javaInputBuf))[:inputLen:inputLen]
+	input := castBufferToSlice(unsafe.Pointer(javaInputBuf), inputLen)
+	if input == nil {
+		copy(errorBuf, errInvalidInputBuffer)
+		return 0
+	}
 
 	// Check if G1 point is in subgroup
 	_, err := g1AffineDecodeInSubGroup(input)
@@ -801,7 +886,11 @@ func eip2537G1IsOnCurve(javaInputBuf, javaErrorBuf *C.char, cInputLen, cErrorLen
 		copy(errorBuf, "invalid input parameters, invalid input length for G1 point validation\x00")
 		return 0
 	}
-	input := (*[EIP2537PreallocateForG1]byte)(unsafe.Pointer(javaInputBuf))[:inputLen:inputLen]
+	input := castBufferToSlice(unsafe.Pointer(javaInputBuf), inputLen)
+	if input == nil {
+		copy(errorBuf, errInvalidInputBuffer)
+		return 0
+	}
 
 	// Check if G1 point is on curve
 	_, err := g1AffineDecodeOnCurve(input)
@@ -874,7 +963,11 @@ func eip2537G2IsInSubGroup(javaInputBuf, javaErrorBuf *C.char, cInputLen, cError
 		copy(errorBuf, "invalid input parameters, invalid input length for G2 point validation\x00")
 		return 0
 	}
-	input := (*[EIP2537PreallocateForG2]byte)(unsafe.Pointer(javaInputBuf))[:inputLen:inputLen]
+	input := castBufferToSlice(unsafe.Pointer(javaInputBuf), inputLen)
+	if input == nil {
+		copy(errorBuf, errInvalidInputBuffer)
+		return 0
+	}
 
 	// Check if G2 point is in subgroup
 	_, err := g2AffineDecodeInSubGroup(input)
@@ -935,7 +1028,11 @@ func eip2537G2IsOnCurve(javaInputBuf, javaErrorBuf *C.char, cInputLen, cErrorLen
 		copy(errorBuf, "invalid input parameters, invalid input length for G2 point validation\x00")
 		return 0
 	}
-	input := (*[EIP2537PreallocateForG2]byte)(unsafe.Pointer(javaInputBuf))[:inputLen:inputLen]
+	input := castBufferToSlice(unsafe.Pointer(javaInputBuf), inputLen)
+	if input == nil {
+		copy(errorBuf, errInvalidInputBuffer)
+		return 0
+	}
 
 	// Check if G2 point is on curve
 	_, err := g2AffineDecodeOnCurve(input)
@@ -981,75 +1078,57 @@ func g2AffineDecodeOnCurve(input []byte) (*bls12381.G2Affine, error) {
 	return &g2, nil
 }
 
-// castBufferToSlice converts an unsafe.Pointer to a Go byte slice of specified length.
+// castBufferToSlice converts an unsafe.Pointer to a Go byte slice of exactly the specified length.
 //
 // This allows direct access to memory allocated by Java code without copying.
+// A nil pointer or a non-positive length yields a nil slice, so that writes via copy()
+// are no-ops and indexed writes are bounds-checked rather than touching foreign memory.
 //
-// SAFETY: unsafe.Slice creates a slice that directly references
-// the underlying memory. The caller must ensure that the memory remains valid for the
-// lifetime of the slice.
+// SAFETY: unsafe.Slice creates a slice that directly references the underlying memory.
+// The caller must ensure that the memory remains valid for the lifetime of the slice and
+// that length does not exceed the size of the buffer allocated by the caller.
 func castBufferToSlice(buf unsafe.Pointer, length int) []byte {
+	if buf == nil || length <= 0 {
+		return nil
+	}
 	return unsafe.Slice((*byte)(buf), length)
 }
 
-// castBuffer converts a C char pointer to a Go byte slice with ensured minimum capacity.
+// castBuffer converts a C char pointer to a Go byte slice of exactly length bytes.
 //
-// Unlike castBufferToSlice, this function ensures the buffer has
-// at least EIP2537PreallocateForResultBytes bytes of capacity.
-//
-// Note: The caller must ensure that the memory remains valid for the lifetime of the
-// returned slice and that no writes occur beyond the actual buffer size allocated by Java.
-func castBuffer(javaOutputBuf *C.char, length int) []byte {
-	bufSize := length
-	if bufSize < EIP2537PreallocateForResultBytes {
-		bufSize = EIP2537PreallocateForResultBytes
-	}
-	return (*[EIP2537PreallocateForResultBytes]byte)(unsafe.Pointer(javaOutputBuf))[:bufSize:bufSize]
+// The returned slice never extends beyond the length declared by the caller, so
+// copy(errorBuf, msg) truncates messages rather than overrunning the buffer.
+func castBuffer(buf *C.char, length int) []byte {
+	return castBufferToSlice(unsafe.Pointer(buf), length)
 }
 
-// nonMontgomeryMarshal encodes a pair of base field elements as byte slices
-// in big-endian form and writes them to the output buffer at the specified offset.
+// castOutputBuffer converts a C char pointer to a Go byte slice of length bytes,
+// returning ok=false if the pointer is nil or the buffer is smaller than required.
+func castOutputBuffer(buf *C.char, length, required int) ([]byte, bool) {
+	if length < required {
+		return nil, false
+	}
+	out := castBuffer(buf, length)
+	return out, out != nil
+}
+
+// nonMontgomeryMarshal encodes a pair of base field elements in big-endian form
+// and writes them to the output slice at the specified offset.
 //
 // The output format follows EIP-2537 serialization, with each field element using 64 bytes,
-// (padded with 16 leading zeros). The total output size is 128 bytes
-// (64 bytes for each coordinate).
-//
-// Returns nil on success or an error if the marshaling fails.
-func nonMontgomeryMarshal(xVal, yVal *fp.Element, output *C.char, outputOffset int) {
-	// Convert g1.X and g1.Y to big.Int using the BigInt method
-	var x big.Int
-	xVal.BigInt(&x)
-	xBytes := x.Bytes()
-	xLen := len(xBytes)
+// (16 zero padding bytes followed by the 48 byte big-endian value). The total output size is
+// 128 bytes. All writes are bounds-checked against the output slice.
+func nonMontgomeryMarshal(xVal, yVal *fp.Element, output []byte, outputOffset int) {
+	marshalFp(xVal, output[outputOffset:outputOffset+EIP2537PreallocateForFp])
+	marshalFp(yVal, output[outputOffset+EIP2537PreallocateForFp:outputOffset+2*EIP2537PreallocateForFp])
+}
 
-	if xLen > 0 {
-		// Copy x to output at offset (64 - xLen)
-
-		// Calculate source and destination addresses
-		srcPtr := unsafe.Pointer(&xBytes[0])
-		destAddr := uintptr(unsafe.Pointer(output)) + uintptr(outputOffset+64-xLen)
-		destPtr := unsafe.Pointer(destAddr)
-
-		// Copy from source to destination
-		C.memcpy(destPtr, srcPtr, C.size_t(xLen))
-	}
-
-	var y big.Int
-	yVal.BigInt(&y)
-	yBytes := y.Bytes()
-	yLen := len(yBytes)
-
-	if yLen > 0 {
-		// Copy y to output at offset (128 - yLen)
-
-		// Calculate source and destination addresses
-		srcPtr := unsafe.Pointer(&yBytes[0])
-		destAddr := uintptr(unsafe.Pointer(output)) + uintptr(outputOffset+128-yLen)
-		destPtr := unsafe.Pointer(destAddr)
-
-		// Copy from source to destination
-		C.memcpy(destPtr, srcPtr, C.size_t(yLen))
-	}
+// marshalFp writes a field element as 16 zero bytes followed by its 48 byte big-endian encoding.
+func marshalFp(val *fp.Element, dst []byte) {
+	const pad = EIP2537PreallocateForFp - fp.Bytes
+	clear(dst[:pad])
+	b := val.Bytes()
+	copy(dst[pad:], b[:])
 }
 
 // nonMontgomeryMarshalG1 converts a G1 affine point to its serialized form following EIP-2537
@@ -1060,7 +1139,7 @@ func nonMontgomeryMarshal(xVal, yVal *fp.Element, output *C.char, outputOffset i
 // - 16 zero bytes + 48-byte y-coordinate in big-endian form
 //
 // The total output size is 128 bytes (EIP2537PreallocateForG1).
-func nonMontgomeryMarshalG1(g1 *bls12381.G1Affine, output *C.char) {
+func nonMontgomeryMarshalG1(g1 *bls12381.G1Affine, output []byte) {
 	nonMontgomeryMarshal(&g1.X, &g1.Y, output, 0)
 }
 
@@ -1074,9 +1153,9 @@ func nonMontgomeryMarshalG1(g1 *bls12381.G1Affine, output *C.char) {
 // - 16 zero bytes + 48-byte y.a1 coordinate in big-endian form
 //
 // The total output size is 256 bytes (EIP2537PreallocateForG2).
-func nonMontgomeryMarshalG2(g2 *bls12381.G2Affine, output *C.char) {
+func nonMontgomeryMarshalG2(g2 *bls12381.G2Affine, output []byte) {
 	nonMontgomeryMarshal(&g2.X.A0, &g2.X.A1, output, 0)
-	nonMontgomeryMarshal(&g2.Y.A0, &g2.Y.A1, output, 128)
+	nonMontgomeryMarshal(&g2.Y.A0, &g2.Y.A1, output, 2*EIP2537PreallocateForFp)
 }
 
 func main() {}

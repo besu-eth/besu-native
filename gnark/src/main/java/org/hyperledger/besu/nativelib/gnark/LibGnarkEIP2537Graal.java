@@ -190,50 +190,54 @@ public class LibGnarkEIP2537Graal {
             byte[] error,
             int[] errorLength) {
 
+        LibGnarkUtils.checkBuffer("input", input, inputLength);
+        LibGnarkUtils.checkBuffer("output", output, 0);
+        LibGnarkUtils.checkBuffer("error", error, 0);
+
         int ret = -1;
         switch(op) {
             case BLS12_G1ADD_OPERATION_SHIM_VALUE:
                 ret = eip2537blsG1Add(input, output, error, inputLength,
-                    EIP2537_PREALLOCATE_FOR_RESULT_BYTES,
-                    EIP2537_PREALLOCATE_FOR_ERROR_BYTES);
+                    output.length,
+                    error.length);
                 outputLength[0] = 128;
                 break;
             case BLS12_G1MULTIEXP_OPERATION_SHIM_VALUE:
                 ret = eip2537blsG1MultiExp(input, output, error, inputLength,
-                    EIP2537_PREALLOCATE_FOR_RESULT_BYTES,
-                    EIP2537_PREALLOCATE_FOR_ERROR_BYTES,
+                    output.length,
+                    error.length,
                     degreeOfMSMParallelism);
                 outputLength[0] = 128;
                 break;
             case BLS12_G2ADD_OPERATION_SHIM_VALUE:
                 ret = eip2537blsG2Add(input, output, error, inputLength,
-                    EIP2537_PREALLOCATE_FOR_RESULT_BYTES,
-                    EIP2537_PREALLOCATE_FOR_ERROR_BYTES);
+                    output.length,
+                    error.length);
                 outputLength[0] = 256;
                 break;
             case BLS12_G2MULTIEXP_OPERATION_SHIM_VALUE:
                 ret = eip2537blsG2MultiExp(input, output, error, inputLength,
-                    EIP2537_PREALLOCATE_FOR_RESULT_BYTES,
-                    EIP2537_PREALLOCATE_FOR_ERROR_BYTES,
+                    output.length,
+                    error.length,
                     degreeOfMSMParallelism);
                 outputLength[0] = 256;
                 break;
             case BLS12_PAIR_OPERATION_SHIM_VALUE:
                 ret = eip2537blsPairing(input, output, error, inputLength,
-                    EIP2537_PREALLOCATE_FOR_RESULT_BYTES,
-                    EIP2537_PREALLOCATE_FOR_ERROR_BYTES);
+                    output.length,
+                    error.length);
                 outputLength[0] = 32;
                 break;
             case BLS12_MAP_FP_TO_G1_OPERATION_SHIM_VALUE:
                 ret = eip2537blsMapFpToG1(input, output, error, inputLength,
-                    EIP2537_PREALLOCATE_FOR_RESULT_BYTES,
-                    EIP2537_PREALLOCATE_FOR_ERROR_BYTES);
+                    output.length,
+                    error.length);
                 outputLength[0] = 128;
                 break;
             case BLS12_MAP_FP2_TO_G2_OPERATION_SHIM_VALUE:
                 ret = eip2537blsMapFp2ToG2(input, output, error, inputLength,
-                    EIP2537_PREALLOCATE_FOR_RESULT_BYTES,
-                    EIP2537_PREALLOCATE_FOR_ERROR_BYTES);
+                    output.length,
+                    error.length);
                 outputLength[0] = 256;
                 break;
             default:
@@ -267,6 +271,9 @@ public class LibGnarkEIP2537Graal {
             int inputSize,
             int outputLength,
             int errorLength) {
+        LibGnarkUtils.checkBuffer("input", input, inputSize);
+        LibGnarkUtils.checkBuffer("output", output, outputLength);
+        LibGnarkUtils.checkBuffer("error", error, errorLength);
         try (PinnedObject pinnedInput = PinnedObject.create(input);
              PinnedObject pinnedOutput = PinnedObject.create(output);
              PinnedObject pinnedError = PinnedObject.create(error)) {
@@ -299,6 +306,9 @@ public class LibGnarkEIP2537Graal {
             int outputLength,
             int errorLength,
             int nbTasks) {
+        LibGnarkUtils.checkBuffer("input", input, inputSize);
+        LibGnarkUtils.checkBuffer("output", output, outputLength);
+        LibGnarkUtils.checkBuffer("error", error, errorLength);
         try (PinnedObject pinnedInput = PinnedObject.create(input);
              PinnedObject pinnedOutput = PinnedObject.create(output);
              PinnedObject pinnedError = PinnedObject.create(error)) {
@@ -329,6 +339,9 @@ public class LibGnarkEIP2537Graal {
             int inputSize,
             int outputLength,
             int errorLength) {
+        LibGnarkUtils.checkBuffer("input", input, inputSize);
+        LibGnarkUtils.checkBuffer("output", output, outputLength);
+        LibGnarkUtils.checkBuffer("error", error, errorLength);
         try (PinnedObject pinnedInput = PinnedObject.create(input);
              PinnedObject pinnedOutput = PinnedObject.create(output);
              PinnedObject pinnedError = PinnedObject.create(error)) {
@@ -361,6 +374,9 @@ public class LibGnarkEIP2537Graal {
             int outputLength,
             int errorLength,
             int nbTasks) {
+        LibGnarkUtils.checkBuffer("input", input, inputSize);
+        LibGnarkUtils.checkBuffer("output", output, outputLength);
+        LibGnarkUtils.checkBuffer("error", error, errorLength);
         try (PinnedObject pinnedInput = PinnedObject.create(input);
              PinnedObject pinnedOutput = PinnedObject.create(output);
              PinnedObject pinnedError = PinnedObject.create(error)) {
@@ -391,6 +407,9 @@ public class LibGnarkEIP2537Graal {
             int inputSize,
             int outputLength,
             int errorLength) {
+        LibGnarkUtils.checkBuffer("input", input, inputSize);
+        LibGnarkUtils.checkBuffer("output", output, outputLength);
+        LibGnarkUtils.checkBuffer("error", error, errorLength);
         try (PinnedObject pinnedInput = PinnedObject.create(input);
              PinnedObject pinnedOutput = PinnedObject.create(output);
              PinnedObject pinnedError = PinnedObject.create(error)) {
@@ -421,6 +440,9 @@ public class LibGnarkEIP2537Graal {
             int inputSize,
             int outputLength,
             int errorLength) {
+        LibGnarkUtils.checkBuffer("input", input, inputSize);
+        LibGnarkUtils.checkBuffer("output", output, outputLength);
+        LibGnarkUtils.checkBuffer("error", error, errorLength);
         try (PinnedObject pinnedInput = PinnedObject.create(input);
              PinnedObject pinnedOutput = PinnedObject.create(output);
              PinnedObject pinnedError = PinnedObject.create(error)) {
@@ -451,6 +473,9 @@ public class LibGnarkEIP2537Graal {
             int inputSize,
             int outputLength,
             int errorLength) {
+        LibGnarkUtils.checkBuffer("input", input, inputSize);
+        LibGnarkUtils.checkBuffer("output", output, outputLength);
+        LibGnarkUtils.checkBuffer("error", error, errorLength);
         try (PinnedObject pinnedInput = PinnedObject.create(input);
              PinnedObject pinnedOutput = PinnedObject.create(output);
              PinnedObject pinnedError = PinnedObject.create(error)) {
@@ -477,6 +502,8 @@ public class LibGnarkEIP2537Graal {
             byte[] error,
             int inputSize,
             int errorLength) {
+        LibGnarkUtils.checkBuffer("input", input, inputSize);
+        LibGnarkUtils.checkBuffer("error", error, errorLength);
         try (PinnedObject pinnedInput = PinnedObject.create(input);
              PinnedObject pinnedError = PinnedObject.create(error)) {
             return eip2537G1IsOnCurveNative(
@@ -501,6 +528,8 @@ public class LibGnarkEIP2537Graal {
             byte[] error,
             int inputSize,
             int errorLength) {
+        LibGnarkUtils.checkBuffer("input", input, inputSize);
+        LibGnarkUtils.checkBuffer("error", error, errorLength);
         try (PinnedObject pinnedInput = PinnedObject.create(input);
              PinnedObject pinnedError = PinnedObject.create(error)) {
             return eip2537G2IsOnCurveNative(
@@ -525,6 +554,8 @@ public class LibGnarkEIP2537Graal {
             byte[] error,
             int inputSize,
             int errorLength) {
+        LibGnarkUtils.checkBuffer("input", input, inputSize);
+        LibGnarkUtils.checkBuffer("error", error, errorLength);
         try (PinnedObject pinnedInput = PinnedObject.create(input);
              PinnedObject pinnedError = PinnedObject.create(error)) {
             return eip2537G1IsInSubGroupNative(
@@ -549,6 +580,8 @@ public class LibGnarkEIP2537Graal {
             byte[] error,
             int inputSize,
             int errorLength) {
+        LibGnarkUtils.checkBuffer("input", input, inputSize);
+        LibGnarkUtils.checkBuffer("error", error, errorLength);
         try (PinnedObject pinnedInput = PinnedObject.create(input);
              PinnedObject pinnedError = PinnedObject.create(error)) {
             return eip2537G2IsInSubGroupNative(
